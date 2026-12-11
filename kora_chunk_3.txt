@@ -1,0 +1,910 @@
+lass="btn-primary" type="button">Creer le PC Git & Lancer</button>
+              <button id="pc-run-btn" class="btn-secondary" type="button">Relancer les commandes</button>
+            </div>
+            <div id="pc-status" class="msg"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Creer un Depot & Fichiers GitHub</h2>
+            <div class="row">
+              <input id="new-repo-name" type="text" placeholder="Nom du depot a creer" />
+              <button id="create-repo-btn" class="btn-primary" type="button">Creer Depot</button>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--line);width:100%" />
+            <div class="row">
+              <input id="gh-owner" type="text" value="amir9xx1-arch" placeholder="Owner" style="max-width:130px" />
+              <input id="gh-repo" type="text" value="Kora" placeholder="Repo" style="max-width:130px" />
+              <input id="gh-path" type="text" value="kora-memory.json" placeholder="Fichier" />
+            </div>
+            <textarea id="gh-content" rows="6" placeholder="Contenu a lire ou sauvegarder sur GitHub..."></textarea>
+            <div class="row">
+              <button id="gh-read-btn" class="btn-secondary" type="button">Lire</button>
+              <button id="gh-save-btn" class="btn-primary" type="button">Sauvegarder</button>
+            </div>
+            <div id="gh-status" class="ok"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-mcp" class="view">
+        <div class="panel">
+          <h2>Importer des MCP sur Git & Se Connecter via OAuth</h2>
+          <p class="muted">1) Cherche n'importe quel MCP (Google, GitHub, Notion, Slack, ElevenLabs, Blender...). 2) Telecharge-le dans ton GitHub en 1 clic. 3) Connecte-toi via OAuth avec ton ID normal (Client ID) et ton ID secret (Client Secret).</p>
+          <div class="msg"><strong>URI de redirection OAuth a autoriser :</strong> <code id="oauth-cb-display">chargement...</code></div>
+          <form id="mcp-search-form" class="row">
+            <input id="mcp-q" type="text" placeholder="Chercher n'importe quel MCP sur GitHub..." />
+            <button class="btn-primary" type="submit">Chercher MCP</button>
+          </form>
+          <h3>MCP Connectes (<span id="mcp-count">0</span>)</h3>
+          <div id="connected-mcp-list" class="cards"></div>
+          <h3>Appeler un MCP Connecte</h3>
+          <form id="mcp-call-form" class="row">
+            <input id="mcp-url" type="text" placeholder="https://mon-mcp.example.com/rpc" />
+            <input id="mcp-payload" type="text" value='{"tool":"ping","args":{}}' />
+            <button class="btn-secondary" type="submit">Executer</button>
+          </form>
+          <pre id="mcp-call-out" class="msg"></pre>
+          <h3>Resultats MCP (Telecharger sur Git / Connecter OAuth)</h3>
+          <div id="mcp-results" class="cards"></div>
+        </div>
+      </section>
+
+      <section id="tab-skills" class="view">
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Skills actifs</h2>
+            <div id="skills-list" class="cards"></div>
+          </div>
+          <div class="panel">
+            <h2>Sous-Agents (GPT-OSS 120B)</h2>
+            <form id="sub-form" class="row">
+              <input id="sub-obj" type="text" placeholder="Objectif a decouper..." required />
+              <input id="sub-count" type="number" min="1" max="6" value="3" style="width:80px" />
+              <button class="btn-primary" type="submit">Lancer</button>
+            </form>
+            <div id="sub-out" class="cards"></div>
+          </div>
+        </div>
+      </section>
+
+      
+      
+      <section id="tab-render-deploy" class="view">
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Creer & Publier un Site par IA sur Render (Gratuit)</h2>
+            <p class="muted">Decris ton site : Kora genere le code complet, le sauvegarde sur GitHub et le publie en ligne sur <strong>https://ton-sous-domaine.onrender.com</strong>.</p>
+            <input id="rnd-ai-name" type="text" placeholder="Sous-domaine souhaite (ex: mon-super-site -> mon-super-site.onrender.com)" />
+            <textarea id="rnd-ai-prompt" rows="4" placeholder="Ex: Cree un site vitrine moderne sombre avec animations pour mon agence IA, bouton contact et tarifs..."></textarea>
+            <button id="rnd-ai-btn" class="btn-primary" type="button">Generer le site avec l'IA & Publier sur Render</button>
+            <div id="rnd-ai-status" class="msg"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Publier un Code HTML ou un Projet Web sur Render</h2>
+            <div class="row">
+              <input id="rnd-name" type="text" placeholder="Sous-domaine (ex: kora-app-demo)" />
+              <select id="rnd-type" style="max-width:190px">
+                <option value="static_site" selected>Site Statique (HTML/CSS/JS - Gratuit)</option>
+                <option value="web_service">Web Service Node.js (Gratuit)</option>
+              </select>
+            </div>
+            <textarea id="rnd-html" rows="6" placeholder="Colle ton code index.html ici (ou laisse vide si le depot GitHub existe deja)..."><!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><title>Site Kora</title></head>
+<body style="font-family:sans-serif;text-align:center;padding:60px">
+  <h1>Site publie automatiquement par Kora sur Render !</h1>
+</body>
+</html></textarea>
+            <div class="row">
+              <button id="rnd-deploy-btn" class="btn-primary" type="button">Publier sur .onrender.com</button>
+              <button id="rnd-list-btn" class="btn-secondary" type="button">Mes sites Render</button>
+            </div>
+            <div id="rnd-status" class="msg"></div>
+            <div id="rnd-list" class="cards"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-kaggle-video" class="view">
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Generateur Video IA sur Kaggle (2x GPU T4 en parallele)</h2>
+            <p class="muted">1) Gemini decoupe l'histoire en plans et genere <strong>1 image cle coherente par plan</strong> (meme personnage/style). 2) L'API Kaggle lance le script sur <strong>2 GPU T4 simultanement</strong> (GPU 0 = plans pairs, GPU 1 = plans impairs) puis assemble la video finale.</p>
+            <input id="kv-idea" type="text" placeholder="Ex: Un coureur minimaliste s'entraine sous la pluie la nuit puis gagne la course..." />
+            <input id="kv-bible" type="text" placeholder="Bible visuelle fixe (ex: Personnage veste noire, style anime cinematographique neon bleu)" />
+            <div class="row">
+              <select id="kv-plans" style="max-width:170px">
+                <option value="2">2 plans (1 par T4)</option>
+                <option value="4" selected>4 plans (2 par T4)</option>
+                <option value="6">6 plans (3 par T4)</option>
+              </select>
+              <input id="kv-model" type="text" value="Wan-AI/Wan2.1-I2V-14B-480P-Diffusers" placeholder="Modele video Image-to-Video" />
+            </div>
+            <div class="row">
+              <button id="kv-run-btn" class="btn-primary" type="button">Generer Images Gemini & Lancer 2x T4 Kaggle</button>
+              <button id="kv-status-btn" class="btn-secondary" type="button">Verifier statut Kaggle</button>
+            </div>
+            <div id="kv-status" class="msg"></div>
+            <div id="kv-shots" class="cards"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Mode Nuit Autonome (Generation video pendant la nuit)</h2>
+            <p class="muted">Programme Kora pour generer automatiquement les images coherentes Gemini et pousser le job video Dual-T4 sur Kaggle chaque nuit pendant que tu dors.</p>
+            <div class="row">
+              <label class="row"><input id="kv-night-on" type="checkbox" /> <strong>Activer la generation nocturne</strong></label>
+              <input id="kv-night-hour" type="number" min="0" max="23" value="2" style="width:75px" title="Heure (0-23)" />
+              <span>h</span>
+              <input id="kv-night-min" type="number" min="0" max="59" value="0" style="width:75px" title="Minute" />
+            </div>
+            <input id="kv-night-idea" type="text" placeholder="Theme des videos generees chaque nuit..." />
+            <button id="kv-night-save" class="btn-primary" type="button">Enregistrer le planning de nuit</button>
+            <div id="kv-night-status" class="msg"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-media" class="view">
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Voix / Text-to-Speech (API Gemini)</h2>
+            <form id="voice-form" class="panel" style="padding:0;border:none">
+              <input id="voice-text" type="text" placeholder="Texte a lire en voix Gemini..." required />
+              <div class="row">
+                <select id="voice-name">
+                  <option value="Puck">Puck</option>
+                  <option value="Charon">Charon</option>
+                  <option value="Kore">Kore</option>
+                </select>
+                <button class="btn-primary" type="submit">Generer audio</button>
+              </div>
+            </form>
+            <div id="voice-res"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Transcription Audio -> Texte (Groq Whisper)</h2>
+            <input id="st-file" type="file" accept="audio/*" />
+            <textarea id="st-base64" rows="2" placeholder="Base64 audio..."></textarea>
+            <button id="st-btn" class="btn-secondary" type="button">Transcrire l'audio</button>
+            <div id="st-out" class="msg"></div>
+            <hr style="border:none;border-top:1px solid var(--line);width:100%" />
+            <h2>Image (API Gemini)</h2>
+            <form id="img-form" class="row">
+              <input id="img-prompt" type="text" placeholder="Description d'image..." required />
+              <button class="btn-primary" type="submit">Generer</button>
+            </form>
+            <div id="img-res"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-tasks" class="view">
+        <div class="panel">
+          <h2>Taches Planifiees</h2>
+          <form id="task-form" class="row">
+            <input id="task-title" type="text" placeholder="Titre de la tache" required />
+            <input id="task-sched" type="text" value="Quotidien - 09:00" />
+            <input id="task-prompt" type="text" placeholder="Instruction" required />
+            <button class="btn-primary" type="submit">Ajouter</button>
+          </form>
+          <div id="tasks-box" class="cards"></div>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="view">
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Cles API & Identifiants OAuth (ID Normal / ID Secret)</h2>
+            <form id="cfg-form" class="panel" style="padding:0;border:none">
+              <input id="k-groq" type="password" placeholder="GROQ_API_KEY (Cerveau GPT-OSS 120B)" />
+              <input id="k-gem" type="password" placeholder="GEMINI_API_KEY (Relais + Voix + Images)" />
+              <input id="k-gh" type="password" placeholder="GITHUB_TOKEN (Depots, Import MCP & Actions)" />
+              <input id="k-kag-user" type="text" placeholder="KAGGLE_USERNAME (Ton pseudo Kaggle)" />
+              <input id="k-kag-key" type="password" placeholder="KAGGLE_KEY (Ton token API Kaggle)" />
+              <input id="k-kag-slug" type="text" placeholder="KAGGLE_KERNEL_SLUG (ex: amir9xx1-arch/kora-dual-t4-video)" />
+              <input id="k-render" type="password" placeholder="RENDER_API_KEY (Publication sites gratuits .onrender.com)" />
+              <input id="k-cid" type="text" placeholder="OAUTH_CLIENT_ID (Ton ID normal par defaut)" />
+              <input id="k-csec" type="password" placeholder="OAUTH_CLIENT_SECRET (Ton ID secret par defaut)" />
+              <button class="btn-primary" type="submit">Sauvegarder</button>
+            </form>
+            <div id="cfg-msg" class="ok"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Terminal / Tunnel PC (Codespaces / Kaggle)</h2>
+            <p class="muted">Colle l'URL publique de ton tunnel GitHub Codespaces ou Kaggle GPU pour executer des commandes en direct.</p>
+            <form id="loc-form" class="panel" style="padding:0;border:none">
+              <input id="loc-url" type="text" placeholder="https://mon-codespace-8000.app.github.dev/run" />
+              <input id="loc-body" type="text" value='{"command":"ls -la"}' />
+              <button class="btn-primary" type="submit">Executer</button>
+            </form>
+            <pre id="loc-out" class="msg"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="mcp-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between">
+        <strong id="modal-mcp-title">Connecter MCP</strong>
+        <button id="close-modal-btn" class="btn-secondary" type="button">✕</button>
+      </div>
+      <div id="modal-mcp-body"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button id="cancel-modal-btn" class="btn-secondary" type="button">Annuler</button>
+        <button id="oauth-redirect-btn" class="btn-primary" type="button">Se connecter via OAuth (Fenetre officielle)</button>
+        <button id="confirm-modal-btn" class="btn-secondary" type="button">Enregistrer directement</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mcps: [],
+      connectedMcps: [],
+      skills: [],
+      tasks: [],
+      pendingMcp: null,
+      callbackUrl: "",
+    };
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "tab-" + btn.dataset.tab));
+        document.getElementById("top-title").textContent = btn.textContent;
+        if (btn.dataset.tab === "mcp") loadMcps("");
+      });
+    });
+
+    function getOpts() {
+      return {
+        preferredProvider: document.getElementById("provider-sel").value,
+        groqModel: document.getElementById("groq-model-sel").value,
+        geminiModel: document.getElementById("gemini-model-sel").value,
+        projectContext: document.getElementById("proj-ctx").value,
+        activeSkills: state.skills.map((s) => s.name),
+        waitIfExhausted: document.getElementById("wait-min").checked,
+      };
+    }
+
+    function renderConnectedMcps() {
+      document.getElementById("mcp-count").textContent = String(state.connectedMcps.length);
+      const box = document.getElementById("connected-mcp-list");
+      if (!state.connectedMcps.length) {
+        box.innerHTML = '<p class="muted">Aucun MCP connecte pour le moment.</p>';
+        return;
+      }
+      box.innerHTML = state.connectedMcps
+        .map(function (m) {
+          var badgeColor = m.brandColor || "#24292F";
+          var badgeText = m.iconText || "M";
+          var acct = m.accountEmail || "connecte";
+          var ep = m.endpointUrl ? '<div class="muted">' + m.endpointUrl + "</div>" : "";
+          var arg = encodeURIComponent(m.name);
+          return (
+            '<div class="card-item">' +
+            '<div class="row">' +
+            '<span class="logo-badge" style="background:' + badgeColor + '">' + badgeText + "</span>" +
+            "<div><strong>" + m.name + '</strong><div class="muted">' + acct + "</div></div>" +
+            "</div>" +
+            ep +
+            '<button class="btn-secondary" type="button" onclick="disconnectMcp(\'' + arg + '\')">Retirer</button>' +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+
+    window.disconnectMcp = async function (encodedName) {
+      const name = decodeURIComponent(encodedName || "");
+      const res = await fetch("/api/mcp/disconnect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.connectedMcps = data.connectedMcps || [];
+        renderConnectedMcps();
+      }
+    };
+
+    window.importMcpGithub = async function (idx) {
+      const m = state.mcps[idx];
+      if (!m || !m.repo) return;
+      const btn = document.getElementById("imp-btn-" + idx);
+      if (btn) btn.textContent = "Importation...";
+      const res = await fetch("/api/mcp/import-github", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceRepo: m.repo, mcpName: m.name, targetRepo: "Kora" }),
+      });
+      const data = await res.json();
+      if (btn) btn.textContent = data.ok ? "Importe dans Git !" : "Erreur";
+      if (!data.ok) alert(data.error || "Erreur import GitHub");
+    };
+
+    function renderMcpResults() {
+      const box = document.getElementById("mcp-results");
+      box.innerHTML = state.mcps
+        .map(function (m, idx) {
+          var badgeColor = m.brandColor || "#24292F";
+          var badgeText = m.iconText || "M";
+          var sub = m.repo || m.service || "";
+          var desc = m.description || "";
+          return (
+            '<div class="card-item">' +
+            '<div class="row">' +
+            '<span class="logo-badge" style="background:' + badgeColor + '">' + badgeText + "</span>" +
+            "<div><strong>" + m.name + '</strong><div class="muted">' + sub + "</div></div>" +
+            "</div>" +
+            '<div class="muted">' + desc + "</div>" +
+            '<div class="row">' +
+            '<button id="imp-btn-' + idx + '" class="btn-secondary" type="button" onclick="importMcpGithub(' + idx + ')">Telecharger sur Git</button>' +
+            '<button class="btn-primary" type="button" onclick="openMcpConnect(' + idx + ')">Connecter OAuth</button>' +
+            "</div>" +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+
+    window.openMcpConnect = function (idx) {
+      const m = state.mcps[idx];
+      if (!m) return;
+      state.pendingMcp = m;
+
+      document.getElementById("modal-mcp-title").textContent = "Connexion OAuth : " + m.name;
+      document.getElementById("modal-mcp-body").innerHTML =
+        '<p class="muted">Entre ton <strong>ID normal (Client ID)</strong> et ton <strong>ID secret (Client Secret)</strong> (ou laisse vide si deja enregistres dans les parametres).</p>' +
+        '<input id="modal-cid" type="text" placeholder="Client ID (ID normal)" />' +
+        '<input id="modal-csec" type="password" placeholder="Client Secret (ID secret)" />' +
+        '<input id="modal-auth-url" type="text" placeholder="URL Authorize OAuth (ex: https://accounts.google.com/o/oauth2/v2/auth)" value="' + (m.authorizeUrl || "") + '" />' +
+        '<input id="modal-token-url" type="text" placeholder="URL Token OAuth (ex: https://oauth2.googleapis.com/token)" value="' + (m.tokenUrl || "") + '" />' +
+        '<input id="modal-scopes" type="text" placeholder="Scopes OAuth (optionnel)" value="' + (m.defaultScopes || "") + '" />' +
+        '<input id="modal-endpoint" type="text" placeholder="URL endpoint MCP optionnelle (https://...)" />';
+      document.getElementById("mcp-modal").classList.remove("hidden");
+    };
+
+    function closeMcpModal() {
+      state.pendingMcp = null;
+      document.getElementById("mcp-modal").classList.add("hidden");
+    }
+
+    document.getElementById("close-modal-btn").addEventListener("click", closeMcpModal);
+    document.getElementById("cancel-modal-btn").addEventListener("click", closeMcpModal);
+
+    document.getElementById("oauth-redirect-btn").addEventListener("click", async () => {
+      if (!state.pendingMcp) return;
+      const res = await fetch("/api/oauth/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mcpName: state.pendingMcp.name,
+          repo: state.pendingMcp.repo || "",
+          clientId: document.getElementById("modal-cid").value.trim(),
+          clientSecret: document.getElementById("modal-csec").value.trim(),
+          authorizeUrl: document.getElementById("modal-auth-url").value.trim(),
+          tokenUrl: document.getElementById("modal-token-url").value.trim(),
+          scopes: document.getElementById("modal-scopes").value.trim(),
+          endpointUrl: document.getElementById("modal-endpoint").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        alert(data.error || "Erreur demarrage OAuth");
+        return;
+      }
+      window.location.href = data.authUrl;
+    });
+
+    document.getElementById("confirm-modal-btn").addEventListener("click", async () => {
+      if (!state.pendingMcp) return;
+      const res = await fetch("/api/mcp/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mcp: state.pendingMcp,
+          accountEmail: "ID / Secret configures",
+          clientId: document.getElementById("modal-cid").value.trim(),
+          clientSecret: document.getElementById("modal-csec").value.trim(),
+          endpointUrl: document.getElementById("modal-endpoint").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.connectedMcps = data.connectedMcps || [];
+        renderConnectedMcps();
+      }
+      closeMcpModal();
+    });
+
+    async function loadMcps(q = "") {
+      const res = await fetch("/api/mcp/search?q=" + encodeURIComponent(q));
+      const data = await res.json();
+      if (data.ok) {
+        state.mcps = data.items || [];
+        state.connectedMcps = data.connectedMcps || state.connectedMcps;
+        renderConnectedMcps();
+        renderMcpResults();
+      }
+    }
+
+    document.getElementById("mcp-search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadMcps(document.getElementById("mcp-q").value.trim());
+    });
+
+    document.getElementById("mcp-call-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      let payload = {};
+      try { payload = JSON.parse(document.getElementById("mcp-payload").value); } catch { payload = { raw: document.getElementById("mcp-payload").value }; }
+      const res = await fetch("/api/mcp/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpointUrl: document.getElementById("mcp-url").value.trim(), payload }),
+      });
+      const data = await res.json();
+      document.getElementById("mcp-call-out").textContent = JSON.stringify(data, null, 2);
+    });
+
+    async function refreshSession() {
+      const res = await fetch("/api/session");
+      const data = await res.json();
+      if (!data.unlocked) {
+        document.getElementById("lock-view").classList.remove("hidden");
+        document.getElementById("app-view").classList.add("hidden");
+        return;
+      }
+      document.getElementById("lock-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      state.callbackUrl = data.callbackUrl || "";
+      document.getElementById("oauth-cb-display").textContent = state.callbackUrl;
+      state.skills = data.installedSkills || [];
+      state.connectedMcps = data.connectedMcps || [];
+      state.tasks = data.scheduledTasks || [];
+      document.getElementById("skills-list").innerHTML = state.skills
+        .map(function (s) {
+          return '<div class="card-item"><strong>' + s.name + '</strong><span class="muted">' + s.description + "</span></div>";
+        })
+        .join("");
+      renderConnectedMcps();
+      renderTasks();
+    }
+
+    document.getElementById("unlock-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = document.getElementById("code-input").value.trim();
+      const res = await fetch("/api/auth/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        document.getElementById("unlock-err").textContent = data.error || "Code invalide";
+        return;
+      }
+      await refreshSession();
+    });
+
+    document.getElementById("rnd-ai-btn").addEventListener("click", async () => {
+      const st = document.getElementById("rnd-ai-status");
+      st.textContent = "1/3 Generation du site par l'IA... 2/3 Push GitHub... 3/3 Deploiement Render (.onrender.com)...";
+      const res = await fetch("/api/render/ai-build-and-deploy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteName: document.getElementById("rnd-ai-name").value.trim(),
+          prompt: document.getElementById("rnd-ai-prompt").value.trim(),
+          ...getOpts(),
+        }),
+      });
+      const data = await res.json();
+      st.innerHTML = data.ok
+        ? '<strong>Site publie sur Render !</strong><br/>Lien public : <a href="' + data.liveUrl + '" target="_blank">' + data.liveUrl + '</a><br/>Dashboard Render : <a href="' + data.dashboardUrl + '" target="_blank">' + data.dashboardUrl + '</a>'
+        : '<span class="err">' + (data.error || "Erreur Render") + '</span>';
+    });
+
+    document.getElementById("rnd-deploy-btn").addEventListener("click", async () => {
+      const st = document.getElementById("rnd-status");
+      st.textContent = "Publication en cours sur Render...";
+      const res = await fetch("/api/render/deploy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteName: document.getElementById("rnd-name").value.trim(),
+          serviceType: document.getElementById("rnd-type").value,
+          htmlContent: document.getElementById("rnd-html").value,
+        }),
+      });
+      const data = await res.json();
+      st.innerHTML = data.ok
+        ? '<strong>En ligne sur :</strong> <a href="' + data.liveUrl + '" target="_blank">' + data.liveUrl + '</a>'
+        : '<span class="err">' + (data.error || "Erreur Render") + '</span>';
+    });
+
+    document.getElementById("rnd-list-btn").addEventListener("click", async () => {
+      const box = document.getElementById("rnd-list");
+      const res = await fetch("/api/render/services");
+      const data = await res.json();
+      if (!data.ok) {
+        box.innerHTML = '<span class="err">' + (data.error || "Erreur") + '</span>';
+        return;
+      }
+      box.innerHTML = (data.services || [])
+        .map((item) => {
+          const s = item.service || item;
+          const url = s.serviceDetails?.url || ("https://" + s.name + ".onrender.com");
+          return '<div class="card-item"><strong>' + s.name + '</strong><a href="' + url + '" target="_blank">' + url + '</a></div>';
+        })
+        .join("");
+    });
+
+    document.getElementById("kv-run-btn").addEventListener("click", async () => {
+      const st = document.getElementById("kv-status");
+      const shotsBox = document.getElementById("kv-shots");
+      st.textContent = "1/2 Generation des plans et images coherentes via API Gemini... puis envoi sur Kaggle 2x T4...";
+      shotsBox.innerHTML = "";
+      const res = await fetch("/api/kaggle/generate-video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storyIdea: document.getElementById("kv-idea").value.trim(),
+          styleBible: document.getElementById("kv-bible").value.trim(),
+          planCount: Number(document.getElementById("kv-plans").value),
+          hfVideoModel: document.getElementById("kv-model").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        st.innerHTML = '<span class="err">' + (data.error || "Erreur Kaggle") + '</span>';
+        return;
+      }
+      st.innerHTML = '<strong>Job Dual-T4 lance sur Kaggle !</strong><br/>Bible visuelle : ' + data.visualBible + '<br/>Notebook Kaggle : <a href="' + data.kernelUrl + '" target="_blank">' + data.kernelUrl + '</a>';
+      shotsBox.innerHTML = (data.shots || [])
+        .map((s) => '<div class="card-item"><strong>Plan #' + s.index + ' · GPU T4 #' + s.assignedGpu + '</strong><div class="muted">' + s.prompt + '</div>' + (s.previewUrl ? '<img src="' + s.previewUrl + '" style="width:100%;border-radius:8px"/>' : '') + '</div>')
+        .join("");
+    });
+
+    document.getElementById("kv-status-btn").addEventListener("click", async () => {
+      const st = document.getElementById("kv-status");
+      const res = await fetch("/api/kaggle/status");
+      const data = await res.json();
+      st.textContent = data.ok ? "Statut Kaggle : " + JSON.stringify(data.status) : data.error;
+    });
+
+    document.getElementById("kv-night-save").addEventListener("click", async () => {
+      const res = await fetch("/api/kaggle/nightly-schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: document.getElementById("kv-night-on").checked,
+          hour: Number(document.getElementById("kv-night-hour").value),
+          minute: Number(document.getElementById("kv-night-min").value),
+          storyIdea: document.getElementById("kv-night-idea").value.trim() || document.getElementById("kv-idea").value.trim(),
+          styleBible: document.getElementById("kv-bible").value.trim(),
+          planCount: Number(document.getElementById("kv-plans").value),
+          hfVideoModel: document.getElementById("kv-model").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("kv-night-status").textContent = data.ok
+        ? (data.nightlyVideo.enabled ? "Mode nuit actif a " + data.nightlyVideo.hour + "h" + String(data.nightlyVideo.minute).padStart(2, "0") : "Mode nuit desactive.")
+        : data.error;
+    });
+
+    document.getElementById("lock-btn").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST" });
+      await refreshSession();
+    });
+
+    document.getElementById("proj-file").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const txt = await f.text();
+      document.getElementById("proj-ctx").value = '[' + (f.name) + '] ' + (txt.slice(0, 8000)) + '';
+    });
+
+    document.getElementById("pc-setup-btn").addEventListener("click", async () => {
+      const box = document.getElementById("pc-status");
+      box.textContent = "Creation du PC Cloud Git et lancement des commandes...";
+      const res = await fetch("/api/github/setup-cloud-pc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          owner: document.getElementById("pc-owner").value.trim(),
+          repo: document.getElementById("pc-repo").value.trim(),
+          aptPackages: document.getElementById("pc-apt").value.trim(),
+          runCommands: document.getElementById("pc-cmds").value.trim(),
+          scriptFilename: document.getElementById("pc-file").value.trim(),
+          scriptContent: document.getElementById("pc-code").value,
+          artifactPath: document.getElementById("pc-out").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      box.innerHTML = data.ok
+        ? '<strong>PC Git Pret !</strong><br/>Depot : <a href="' + (data.repoUrl) + '" target="_blank">' + (data.repoUrl) + '</a><br/>Execution Actions : <a href="' + (data.actionsUrl) + '" target="_blank">' + (data.actionsUrl) + '</a><br/>Terminal PC complet (Codespaces) : <a href="' + (data.codespacesUrl) + '" target="_blank">Ouvrir le PC dans le navigateur</a>'
+        : '<span class="err">' + (data.error) + '</span>';
+    });
+
+    document.getElementById("pc-run-btn").addEventListener("click", async () => {
+      const box = document.getElementById("pc-status");
+      const res = await fetch("/api/github/trigger-workflow", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          owner: document.getElementById("pc-owner").value.trim(),
+          repo: document.getElementById("pc-repo").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      box.innerHTML = data.ok
+        ? '' + (data.message) + ' -> <a href="' + (data.actionsUrl) + '" target="_blank">Voir l\'execution</a>'
+        : '<span class="err">' + (data.error) + '</span>';
+    });
+
+    document.getElementById("create-repo-btn").addEventListener("click", async () => {
+      const res = await fetch("/api/github/create-repo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: document.getElementById("new-repo-name").value.trim() }),
+      });
+      const data = await res.json();
+      document.getElementById("gh-status").innerHTML = data.ok
+        ? 'Depot cree : <a href="' + (data.htmlUrl) + '" target="_blank">' + (data.fullName) + '</a>'
+        : '<span class="err">' + (data.error) + '</span>';
+    });
+
+    document.getElementById("gh-read-btn").addEventListener("click", async () => {
+      const res = await fetch("/api/github/read-file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          owner: document.getElementById("gh-owner").value.trim(),
+          repo: document.getElementById("gh-repo").value.trim(),
+          filePath: document.getElementById("gh-path").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById("gh-content").value = data.content || "";
+        document.getElementById("gh-status").textContent = "Fichier charge depuis GitHub.";
+      } else {
+        document.getElementById("gh-status").innerHTML = '<span class="err">' + (data.error) + '</span>';
+      }
+    });
+
+    document.getElementById("gh-save-btn").addEventListener("click", async () => {
+      const res = await fetch("/api/github/save-file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          owner: document.getElementById("gh-owner").value.trim(),
+          repo: document.getElementById("gh-repo").value.trim(),
+          filePath: document.getElementById("gh-path").value.trim(),
+          content: document.getElementById("gh-content").value,
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("gh-status").innerHTML = data.ok
+        ? 'Sauvegarde GitHub OK : ' + (data.path) + ''
+        : '<span class="err">' + (data.error) + '</span>';
+    });
+
+    document.getElementById("auto-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      document.getElementById("auto-trace").innerHTML = '<div class="msg">Boucle autonome GPT-OSS 120B en cours...</div>';
+      document.getElementById("auto-final").textContent = "";
+      const res = await fetch("/api/agent/autonomous", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          goal: document.getElementById("auto-goal").value.trim(),
+          maxSteps: Number(document.getElementById("auto-steps").value),
+          ...getOpts(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        document.getElementById("auto-final").innerHTML = '<span class="err">' + (data.error) + '</span>';
+        return;
+      }
+      document.getElementById("auto-trace").innerHTML = (data.trace || [])
+        .map((t) => '<div class="card-item"><strong>Etape ' + (t.step) + ' · ' + (t.tool || t.type) + '</strong><div class="muted">' + (JSON.stringify(t.result || t.error || t.content || "").slice(0, 220)) + '</div></div>')
+        .join("");
+      document.getElementById("auto-final").textContent = data.finalAnswer || "";
+    });
+
+    document.getElementById("chat-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("chat-input");
+      const prompt = inp.value.trim();
+      if (!prompt) return;
+      inp.value = "";
+      const log = document.getElementById("chat-log");
+      log.innerHTML += '<div class="msg user"><strong>Vous</strong> : ' + (prompt) + '</div>';
+      const pending = document.createElement("div");
+      pending.className = "msg";
+      pending.textContent = "Execution...";
+      log.appendChild(pending);
+
+      const res = await fetch("/api/agent/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, ...getOpts() }),
+      });
+      const data = await res.json();
+      pending.innerHTML = data.ok
+        ? '<strong>Kora (' + (data.provider) + ' · ' + (data.model) + ')</strong> : ' + (data.text) + ''
+        : '<span class="err">' + (data.error) + '</span>';
+    });
+
+    document.getElementById("dr-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const topic = document.getElementById("dr-topic").value.trim();
+      const res = await fetch("/api/agent/deep-research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, ...getOpts() }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById("dr-report").textContent = data.report || "";
+      }
+    });
+
+    document.getElementById("sub-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/agent/spawn-subagents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          objective: document.getElementById("sub-obj").value.trim(),
+          count: Number(document.getElementById("sub-count").value),
+          ...getOpts(),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById("sub-out").innerHTML = (data.subagents || [])
+          .map((a) => '<div class="card-item"><strong>' + (a.name) + '</strong><div class="muted">' + (a.provider) + ' · ' + (a.model) + '</div><div>' + (a.output) + '</div></div>')
+          .join("");
+      }
+    });
+
+    document.getElementById("voice-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/gemini/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("voice-text").value.trim(),
+          voiceName: document.getElementById("voice-name").value,
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("voice-res").innerHTML = data.ok
+        ? '<audio controls src="' + (data.audioUrl) + '"></audio><br/><a href="' + (data.audioUrl) + '" download="kora-voix.wav">Telecharger audio</a>'
+        : '<div class="err">' + (data.error) + '</div>';
+    });
+
+    document.getElementById("st-file").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => { document.getElementById("st-base64").value = String(reader.result || ""); };
+      reader.readAsDataURL(f);
+    });
+
+    document.getElementById("st-btn").addEventListener("click", async () => {
+      const res = await fetch("/api/groq/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audioBase64: document.getElementById("st-base64").value.trim() }),
+      });
+      const data = await res.json();
+      document.getElementById("st-out").innerHTML = data.ok ? data.text : '<span class="err">' + (data.error) + '</span>';
+    });
+
+    document.getElementById("img-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/gemini/image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: document.getElementById("img-prompt").value.trim() }),
+      });
+      const data = await res.json();
+      document.getElementById("img-res").innerHTML = data.ok
+        ? '<img src="' + (data.imageUrl) + '" style="max-width:100%;border-radius:8px"/><br/><a href="' + (data.imageUrl) + '" download="kora-image.png">Telecharger image</a>'
+        : '<div class="err">' + (data.error) + '</div>';
+    });
+
+    function renderTasks() {
+      document.getElementById("tasks-box").innerHTML = (state.tasks || [])
+        .map(function (t) {
+          var out = t.lastOutput ? '<pre class="msg">' + t.lastOutput + "</pre>" : "";
+          var eid = encodeURIComponent(t.id);
+          return (
+            '<div class="card-item"><strong>' + t.title + '</strong><span class="muted">' + t.schedule + " · " + t.status + "</span><div>" + t.prompt + '</div><button class="btn-secondary" onclick="runTask(\'' + eid + '\')">Executer</button>' + out + "</div>"
+          );
+        })
+        .join("");
+    }
+
+    window.runTask = async function (encodedId) {
+      const id = decodeURIComponent(encodedId || "");
+      const res = await fetch("/api/tasks/" + encodeURIComponent(id) + "/run", { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        state.tasks = data.tasks;
+        renderTasks();
+      }
+    };
+
+    document.getElementById("task-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("task-title").value.trim(),
+          schedule: document.getElementById("task-sched").value.trim(),
+          prompt: document.getElementById("task-prompt").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.tasks = data.tasks;
+        renderTasks();
+      }
+    });
+
+    document.getElementById("cfg-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          groqKey: document.getElementById("k-groq").value.trim(),
+          geminiKey: document.getElementById("k-gem").value.trim(),
+          githubToken: document.getElementById("k-gh").value.trim(),
+          kaggleUser: document.getElementById("k-kag-user").value.trim(),
+          kaggleKey: document.getElementById("k-kag-key").value.trim(),
+          kaggleKernelSlug: document.getElementById("k-kag-slug").value.trim(),
+          renderApiKey: document.getElementById("k-render").value.trim(),
+          defaultClientId: document.getElementById("k-cid").value.trim(),
+          defaultClientSecret: document.getElementById("k-csec").value.trim(),
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("cfg-msg").textContent = data.ok ? "Cles et IDs enregistres." : data.error;
+    });
+
+    document.getElementById("loc-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      let payload = {};
+      try { payload = JSON.parse(document.getElementById("loc-body").value); } catch { payload = { raw: document.getElementById("loc-body").value }; }
+      const res = await fetch("/api/local-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: document.getElementById("loc-url").value.trim(), payload }),
+      });
+      const data = await res.json();
+      document.getElementById("loc-out").textContent = JSON.stringify(data, null, 2);
+    });
+
+    refreshSession();
+  </script>
+</body>
+</html>`);
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log('Kora Autonomous Studio (ILIYAS) sur http://localhost:${PORT}`);
+});

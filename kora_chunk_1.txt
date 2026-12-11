@@ -1,0 +1,1262 @@
+const crypto = require("crypto");
+const express = require("express");
+const session = require("express-session");
+require("dotenv").config();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const ACCESS_CODE = (process.env.STUDIO_ACCESS_CODE || "ILIYAS").trim().toUpperCase();
+
+const MODEL_CATALOG = {
+  groq: [
+    { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B (Cerveau principal par defaut)", deprecated: false },
+    { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B", deprecated: false },
+    { id: "qwen/qwen3.8-27b", label: "Qwen3.8 27B", deprecated: false },
+    { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B Versatile", deprecated: false },
+    { id: "llama-3.1-8b-instant", label: "Llama 3.1 8B Instant", deprecated: false },
+    { id: "minimaxai/minimax-m2.7", label: "MiniMax M2.7", deprecated: false },
+  ],
+  gemini: [
+    { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash (Relais + Voix/Image)", deprecated: false },
+    { id: "gemini-3.1-flash", label: "Gemini 3.1 Flash", deprecated: false },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", deprecated: false },
+    { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", deprecated: false },
+    { id: "gemini-4-carbon", label: "Gemini 4 Carbon", deprecated: false },
+    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", deprecated: false },
+    { id: "gemini-4-neon", label: "Gemini 4 Neon", deprecated: false },
+  ],
+};
+
+const CURATED_SKILLS = [
+  {
+    id: "skill-autonomous-loop",
+    name: "Autonomous Tool Executor",
+    source: "Kora Built-in",
+    description: "Execute une boucle reflexion -> outil -> observation -> synthese.",
+  },
+  {
+    id: "skill-github-pc",
+    name: "GitHub Cloud PC & Actions Runner",
+    source: "Kora Built-in",
+    description: "Cree des depots, installe n'importe quel logiciel Linux (Blender, FFmpeg, Python, etc.) et execute des commandes dans Git.",
+  },
+  {
+    id: "skill-mcp-installer",
+    name: "GitHub MCP Importer & OAuth Connector",
+    source: "Kora Built-in",
+    description: "Telecharge/importe des serveurs MCP sur GitHub et les connecte via Client ID / Secret OAuth.",
+  },
+  {
+    id: "skill-deep-research",
+    name: "Deep Research Orchestrator",
+    source: "Kora Built-in",
+    description: "Decomposition en sous-questions, journal d'etapes et synthese.",
+  },
+  {
+    id: "skill-subagent-swarm",
+    name: "Sub-Agent Swarm Builder",
+    source: "Kora Built-in",
+    description: "Execute des sous-agents specialises en parallele.",
+  },
+];
+
+const BUILTIN_MCPS = [
+  {
+    id: "mcp-gmail",
+    name: "Gmail / Google Workspace MCP",
+    repo: "google-workspace/mcp-gmail",
+    service: "Google OAuth",
+    brandColor: "#EA4335",
+    iconText: "G",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    defaultScopes: "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/drive.file",
+    description: "Connexion OAuth Google directe avec Client ID et Client Secret.",
+  },
+  {
+    id: "mcp-github",
+    name: "GitHub MCP",
+    repo: "modelcontextprotocol/servers-github",
+    service: "GitHub OAuth",
+    brandColor: "#24292F",
+    iconText: "GH",
+    authorizeUrl: "https://github.com/login/oauth/authorize",
+    tokenUrl: "https://github.com/login/oauth/access_token",
+    defaultScopes: "repo workflow read:user",
+    description: "Gerer les depots, fichiers, workflows et imports MCP sur GitHub.",
+  },
+  {
+    id: "mcp-notion",
+    name: "Notion MCP",
+    repo: "makenotion/notion-mcp-server",
+    service: "Notion OAuth",
+    brandColor: "#000000",
+    iconText: "N",
+    authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
+    tokenUrl: "https://api.notion.com/v1/oauth/token",
+    defaultScopes: "",
+    description: "Connexion OAuth Notion generique (Client ID + Client Secret).",
+  },
+  {
+    id: "mcp-slack",
+    name: "Slack MCP",
+    repo: "modelcontextprotocol/servers-slack",
+    service: "Slack OAuth",
+    brandColor: "#4A154B",
+    iconText: "#",
+    authorizeUrl: "https://slack.com/oauth/v2/authorize",
+    tokenUrl: "https://slack.com/api/oauth.v2.access",
+    defaultScopes: "channels:read chat:write",
+    description: "Connexion OAuth Slack generique (Client ID + Client Secret).",
+  },
+  {
+    id: "mcp-elevenlabs",
+    name: "ElevenLabs MCP",
+    repo: "elevenlabs/elevenlabs-mcp",
+    service: "ElevenLabs / OAuth ou Cle",
+    brandColor: "#111111",
+    iconText: "II",
+    authorizeUrl: "",
+    tokenUrl: "",
+    defaultScopes: "",
+    description: "Serveur MCP ElevenLabs (importable sur GitHub + connexion OAuth ou cle).",
+  },
+];
+
+app.set("trust proxy", 1);
+
+process.on("uncaughtException", (err) => {
+  console.error("[FATAL uncaughtException]", err && (err.stack || err.message || err));
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("[FATAL unhandledRejection]", reason);
+});
+
+app.use(express.json({ limit: "25mb" }));
+app.use(express.urlencoded({ extended: true }));
+
+app.use(
+  session({
+    name: "kora.single.sid",
+    secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 1000 * 60 * 60 * 24 * 7,
+    },
+  })
+);
+
+function requireAuth(req, res, next) {
+  if (req.session && req.session.unlocked) return next();
+  return res.status(401).json({ ok: false, error: "Verrouille. Code requis : ILIYAS." });
+}
+
+function getBaseUrl(req) {
+  const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
+  const host = req.headers["x-forwarded-host"] || req.get("host");
+  return `${proto}://${host}`;
+}
+
+function collectKeysList(sessionVal, envPrefix, singleEnvKey) {
+  const keys = [];
+  if (Array.isArray(sessionVal)) {
+    for (const k of sessionVal) {
+      const t = String(k || "").trim();
+      if (t && !keys.includes(t)) keys.push(t);
+    }
+  } else if (typeof sessionVal === "string" && sessionVal.trim()) {
+    for (const part of sessionVal.split(/[\n,]+/)) {
+      const t = part.trim();
+      if (t && !keys.includes(t)) keys.push(t);
+    }
+  }
+  const singleEnv = String(process.env[singleEnvKey] || "").trim();
+  if (singleEnv && !keys.includes(singleEnv)) keys.push(singleEnv);
+  for (let i = 1; i <= 10; i++) {
+    const v = String(process.env[`${envPrefix}_${i}`] || "").trim();
+    if (v && !keys.includes(v)) keys.push(v);
+  }
+  return keys;
+}
+
+function getConfig(req) {
+  const s = (req.session && req.session.config) || {};
+  const groqKeys = collectKeysList(s.groqKeys || s.groqKey, "GROQ_API_KEY", "GROQ_API_KEY");
+  const geminiKeys = collectKeysList(s.geminiKeys || s.geminiKey, "GEMINI_API_KEY", "GEMINI_API_KEY");
+  return {
+    groqKey: groqKeys[0] || "",
+    groqKeys,
+    geminiKey: geminiKeys[0] || "",
+    geminiKeys,
+    githubToken: (s.githubToken || process.env.GITHUB_TOKEN || "").trim(),
+    githubOwner: (s.githubOwner || process.env.GITHUB_OWNER || "amir9xx1-arch").trim(),
+    kaggleUser: (s.kaggleUser || process.env.KAGGLE_USERNAME || "").trim(),
+    kaggleKey: (s.kaggleKey || process.env.KAGGLE_KEY || "").trim(),
+    kaggleKernelSlug: (s.kaggleKernelSlug || process.env.KAGGLE_KERNEL_SLUG || "amir9xx1-arch/kora-dual-t4-video").trim(),
+    renderApiKey: (s.renderApiKey || process.env.RENDER_API_KEY || "").trim(),
+    defaultClientId: (s.defaultClientId || process.env.OAUTH_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || "").trim(),
+    defaultClientSecret: (s.defaultClientSecret || process.env.OAUTH_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || "").trim(),
+    localApiUrl: (s.localApiUrl || process.env.CUSTOM_LOCAL_API_URL || "").trim(),
+    localApiKey: (s.localApiKey || process.env.CUSTOM_LOCAL_API_KEY || "").trim(),
+  };
+}
+
+function isQuotaError(status, message = "") {
+  const msg = String(message).toLowerCase();
+  return (
+    status === 429 ||
+    msg.includes("quota") ||
+    msg.includes("rate limit") ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("tokens")
+  );
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callGroqText({ apiKey, model, prompt, systemContext = "" }) {
+  const effectiveModel = model || "openai/gpt-oss-120b";
+  const messages = [];
+  if (systemContext) messages.push({ role: "system", content: systemContext });
+  messages.push({ role: "user", content: prompt });
+
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({ model: effectiveModel, messages }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error?.message || "Erreur API Groq");
+    err.status = res.status;
+    throw err;
+  }
+  const text = data.choices?.[0]?.message?.content || "";
+  return { provider: "groq", model: effectiveModel, text };
+}
+
+async function callGeminiText({ apiKey, model, prompt, systemContext = "" }) {
+  const effectiveModel = model || "gemini-3.5-flash";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    effectiveModel
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const fullPrompt = systemContext
+    ? `Contexte actif:\n${systemContext}\n\nDemande:\n${prompt}`
+    : prompt;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error?.message || "Erreur API Gemini");
+    err.status = res.status;
+    throw err;
+  }
+  const text =
+    data.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text)
+      .filter(Boolean)
+      .join("\n") || "";
+  return { provider: "gemini", model: effectiveModel, text };
+}
+
+async function runWithTokenFallbackAndWait({
+  cfg,
+  preferredProvider = "groq",
+  groqModel = "openai/gpt-oss-120b",
+  geminiModel = "gemini-3.5-flash",
+  prompt,
+  systemContext = "",
+  waitIfExhausted = true,
+}) {
+  const groqPool = (cfg.groqKeys && cfg.groqKeys.length ? cfg.groqKeys : (cfg.groqKey ? [cfg.groqKey] : []))
+    .map((key, idx) => ({ provider: "groq", key, model: groqModel, keyIndex: idx + 1 }));
+  const geminiPool = (cfg.geminiKeys && cfg.geminiKeys.length ? cfg.geminiKeys : (cfg.geminiKey ? [cfg.geminiKey] : []))
+    .map((key, idx) => ({ provider: "gemini", key, model: geminiModel, keyIndex: idx + 1 }));
+
+  const available =
+    preferredProvider === "gemini"
+      ? [...geminiPool, ...groqPool]
+      : [...groqPool, ...geminiPool];
+
+  if (available.length === 0) {
+    throw new Error("Aucune cle API Groq ou Gemini configuree.");
+  }
+
+  let lastQuotaErr = null;
+  const fallbackLogs = [];
+
+  for (const entry of available) {
+    try {
+      const result =
+        entry.provider === "groq"
+          ? await callGroqText({ apiKey: entry.key, model: entry.model, prompt, systemContext })
+          : await callGeminiText({ apiKey: entry.key, model: entry.model, prompt, systemContext });
+      return { ...result, keyIndex: entry.keyIndex, fallbackLogs };
+    } catch (err) {
+      if (isQuotaError(err.status, err.message)) {
+        lastQuotaErr = err;
+        fallbackLogs.push(
+          `Manque de tokens sur ${entry.provider} clé #${entry.keyIndex} (${entry.model}) -> bascule clé/API suivante...`
+        );
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (lastQuotaErr && waitIfExhausted) {
+    const now = new Date();
+    const waitMs = Math.max(1000, Math.min((60 - now.getSeconds()) * 1000 - now.getMilliseconds(), 60000));
+    fallbackLogs.push(
+      `Toutes les APIs sont saturees. Attente de ${Math.ceil(waitMs / 1000)}s jusqu'a la minute suivante...`
+    );
+    await sleep(waitMs);
+
+    const retry = available[0];
+    const result =
+      retry.provider === "groq"
+        ? await callGroqText({ apiKey: retry.key, model: retry.model, prompt, systemContext })
+        : await callGeminiText({ apiKey: retry.key, model: retry.model, prompt, systemContext });
+    return { ...result, fallbackLogs };
+  }
+
+  throw lastQuotaErr || new Error("Erreur execution modele.");
+}
+
+function ghHeaders(token) {
+  return {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "User-Agent": "Kora-SingleFile-App",
+    "Content-Type": "application/json",
+  };
+}
+
+async function githubCreateRepo({ token, name, description = "Depot cree par Kora Agent", isPrivate = false }) {
+  if (!token) throw new Error("GITHUB_TOKEN requis.");
+  const cleanName = String(name || "").trim();
+  if (!cleanName) throw new Error("Nom du depot requis.");
+  const res = await fetch("https://api.github.com/user/repos", {
+    method: "POST",
+    headers: ghHeaders(token),
+    body: JSON.stringify({
+      name: cleanName,
+      description,
+      private: Boolean(isPrivate),
+      auto_init: true,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Erreur creation depot GitHub");
+  return {
+    fullName: data.full_name,
+    htmlUrl: data.html_url,
+    defaultBranch: data.default_branch || "main",
+  };
+}
+
+async function githubReadFile({ token, owner = "amir9xx1-arch", repo = "Kora", branch = "main", filePath }) {
+  if (!token) throw new Error("GITHUB_TOKEN requis.");
+  const cleanPath = String(filePath || "").replace(/^\/+/, "");
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+    repo
+  )}/contents/${cleanPath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`;
+  const res = await fetch(apiUrl, { headers: ghHeaders(token) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Erreur lecture GitHub");
+  const content = Buffer.from(data.content || "", "base64").toString("utf8");
+  return { path: cleanPath, sha: data.sha, content };
+}
+
+async function githubSaveFile({ token, owner = "amir9xx1-arch", repo = "Kora", branch = "main", filePath, content, message }) {
+  if (!token) throw new Error("GITHUB_TOKEN requis.");
+  const cleanPath = String(filePath || "").replace(/^\/+/, "");
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+    repo
+  )}/contents/${cleanPath.split("/").map(encodeURIComponent).join("/")}`;
+
+  let sha;
+  const existingRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders(token) });
+  if (existingRes.ok) {
+    const existingData = await existingRes.json();
+    sha = existingData.sha;
+  }
+
+  const putRes = await fetch(apiUrl, {
+    method: "PUT",
+    headers: ghHeaders(token),
+    body: JSON.stringify({
+      message: message || `Kora agent sync: ${cleanPath}`,
+      content: Buffer.from(String(content), "utf8").toString("base64"),
+      branch,
+      ...(sha ? { sha } : {}),
+    }),
+  });
+  const putData = await putRes.json();
+  if (!putRes.ok) throw new Error(putData.message || "Erreur ecriture GitHub");
+  return { path: cleanPath, commitUrl: putData.commit?.html_url || "" };
+}
+
+async function githubTriggerWorkflow({ token, owner = "amir9xx1-arch", repo, workflowFile = "kora-pc-runner.yml", ref = "main", inputs = {} }) {
+  if (!token) throw new Error("GITHUB_TOKEN requis.");
+  if (!repo) throw new Error("Nom du depot requis.");
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+    repo
+  )}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
+
+  const res = await fetch(apiUrl, {
+    method: "POST",
+    headers: ghHeaders(token),
+    body: JSON.stringify({ ref, inputs }),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.message || `Erreur declenchement workflow (${res.status})`);
+  }
+  return {
+    ok: true,
+    message: `Workflow ${workflowFile} lance sur ${owner}/${repo} (${ref})`,
+    actionsUrl: `https://github.com/${owner}/${repo}/actions`,
+  };
+}
+
+
+// ================= KAGGLE DUAL T4 GPU VIDEO GENERATOR + GEMINI CONSISTENCY =================
+const NIGHTLY_VIDEO_STATE = {
+  enabled: false,
+  hour: 2,
+  minute: 0,
+  lastRunDate: "",
+  lastRunResult: null,
+  activeConfig: null,
+};
+
+function kaggleAuthHeader(username, key) {
+  return "Basic " + Buffer.from(`${username}:${key}`).toString("base64");
+}
+
+function buildDualT4KaggleScript({
+  scriptTitle = "Kora Dual-T4 Night Video",
+  hfVideoModel = "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers",
+  numFrames = 49,
+  fps = 16,
+  shots = [],
+}) {
+  const shotsJson = JSON.stringify(shots, null, 2);
+  return `# -*- coding: utf-8 -*-
+# Kora Autonomous Dual-T4 Video Generator (2 GPUs T4 en parallele + Keyframes Gemini coherents)
+import os, json, base64, subprocess
+from concurrent.futures import ProcessPoolExecutor
+
+SHOTS = ${shotsJson}
+HF_MODEL = ${JSON.stringify(hfVideoModel)}
+NUM_FRAMES = ${Number(numFrames) || 49}
+FPS = ${Number(fps) || 16}
+
+os.makedirs("keyframes", exist_ok=True)
+os.makedirs("clips", exist_ok=True)
+os.makedirs("output", exist_ok=True)
+
+# 1. Sauvegarde des images de reference coherentes generees par l'API Gemini (1 image par plan)
+for idx, shot in enumerate(SHOTS):
+    img_b64 = shot.get("keyframeBase64", "")
+    img_path = f"keyframes/plan_{idx:02d}.png"
+    if img_b64:
+        clean_b64 = img_b64.split(",")[-1]
+        with open(img_path, "wb") as f:
+            f.write(base64.b64decode(clean_b64))
+    shot["image_path"] = img_path
+
+# 2. Worker isole sur un GPU T4 specifique (cuda:0 ou cuda:1)
+def render_shot_on_gpu(task):
+    gpu_id, shot_idx, shot = task
+    os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
+    out_mp4 = f"clips/plan_{shot_idx:02d}_gpu{gpu_id}.mp4"
+    prompt = shot.get("prompt", "Cinematic smooth motion, consistent lighting")
+    img_path = shot.get("image_path", "")
+    print(f"[GPU T4 #{gpu_id}] Generation du plan {shot_idx + 1}: {prompt[:80]}")
+
+    try:
+        import torch
+        from PIL import Image
+        from diffusers import DiffusionPipeline
+        from diffusers.utils import export_to_video
+
+        pipe = DiffusionPipeline.from_pretrained(
+            HF_MODEL,
+            torch_dtype=torch.float16
+        ).to("cuda:0")
+        pipe.enable_model_cpu_offload()
+
+        kwargs = {
+            "prompt": prompt,
+            "num_frames": NUM_FRAMES,
+            "num_inference_steps": 25,
+        }
+        if img_path and os.path.exists(img_path):
+            kwargs["image"] = Image.open(img_path).convert("RGB").resize((832, 480))
+
+        result = pipe(**kwargs)
+        frames = result.frames[0]
+        export_to_video(frames, out_mp4, fps=FPS)
+    except Exception as e:
+        print(f"[GPU T4 #{gpu_id}] Fallback FFmpeg depuis image Gemini suite a: {e}")
+        if img_path and os.path.exists(img_path):
+            subprocess.run([
+                "ffmpeg", "-y", "-loop", "1", "-i", img_path,
+                "-c:v", "libx264", "-t", "3", "-pix_fmt", "yuv420p",
+                "-vf", "scale=832:480,zoompan=z='min(zoom+0.0015,1.15)':d=75:s=832x480",
+                out_mp4
+            ], check=False)
+    return out_mp4
+
+# 3. Execution simultanee sur les 2 GPU T4 (Plan pair -> GPU 0, Plan impair -> GPU 1)
+tasks = [(idx % 2, idx, shot) for idx, shot in enumerate(SHOTS)]
+with ProcessPoolExecutor(max_workers=2) as pool:
+    clip_paths = list(pool.map(render_shot_on_gpu, tasks))
+
+# 4. Assemblage final de tous les plans en une video coherente
+valid_clips = [p for p in clip_paths if p and os.path.exists(p)]
+with open("clips/concat_list.txt", "w") as f:
+    for c in valid_clips:
+        f.write(f"file '{os.path.abspath(c)}'\n")
+
+final_video = "output/kora_night_final.mp4"
+if valid_clips:
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+        "-i", "clips/concat_list.txt", "-c", "copy", final_video
+    ], check=False)
+
+with open("output/manifest.json", "w") as f:
+    json.dump({"title": ${JSON.stringify(scriptTitle)}, "clips": valid_clips, "final_video": final_video}, f, indent=2)
+print("Generation Dual-T4 terminee ->", final_video)
+`;
+}
+
+async function generateGeminiConsistentKeyframes({ cfg, storyIdea, planCount = 4, styleBible = "" }) {
+  if (!cfg.geminiKey) throw new Error("GEMINI_API_KEY requise pour generer les plans et images coherentes.");
+  const count = Math.max(2, Math.min(Number(planCount) || 4, 8));
+
+  const planPrompt = `Tu es realisateur IA. Decoupe cette idee de video en exactement ${count} plans consecutifs pour une generation video multi-GPU (2 GPU T4 en parallele).
+Idee : "${storyIdea}"
+Style impose : "${styleBible || "Cinematographique, meme personnage, meme palette de couleurs, eclairage constant, haute coherence visuelle"}"
+
+Reponds UNIQUEMENT en JSON valide sans balises markdown :
+{
+  "visualBible": "Description fixe du personnage principal, vetements, decor et lumiere a garder identique sur tous les plans",
+  "shots": [
+    {
+      "index": 1,
+      "imagePrompt": "Prompt detaille pour generer l'image cle fixe de ce plan avec exactement la meme apparence que la visualBible",
+      "videoMotionPrompt": "Description du mouvement camera et action pour le modele video I2V sur GPU T4"
+    }
+  ]
+}`;
+
+  const planOut = await callGeminiText({
+    apiKey: cfg.geminiKey,
+    model: "gemini-3.5-flash",
+    prompt: planPrompt,
+  });
+
+  const rawJson = String(planOut.text || "").match(/\{[\s\S]*\}/);
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson ? rawJson[0] : planOut.text);
+  } catch {
+    parsed = {
+      visualBible: styleBible || "Style cinematographique coherent, meme sujet et eclairage",
+      shots: Array.from({ length: count }, (_, i) => ({
+        index: i + 1,
+        imagePrompt: `${storyIdea} - Plan ${i + 1}/${count}, ${styleBible || "style cinematographique coherent"}`,
+        videoMotionPrompt: `Mouvement fluide plan ${i + 1}, camera stable, haute qualite`,
+      })),
+    };
+  }
+
+  const visualBible = parsed.visualBible || styleBible || "";
+  const rawShots = Array.isArray(parsed.shots) ? parsed.shots.slice(0, count) : [];
+
+  const imgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
+
+  const enrichedShots = [];
+  for (let i = 0; i < rawShots.length; i++) {
+    const s = rawShots[i];
+    const consistentPrompt = `[BIBLE VISUELLE OBLIGATOIRE - NE PAS CHANGER LE PERSONNAGE NI LE STYLE: ${visualBible}] Plan ${i + 1}/${rawShots.length}: ${s.imagePrompt}`;
+    let keyframeBase64 = "";
+    let keyframeMime = "image/png";
+    try {
+      const r = await fetch(imgUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: consistentPrompt }] }],
+          generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+        }),
+      });
+      const data = await r.json();
+      const inline = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData && p.inlineData.data)?.inlineData;
+      if (inline && inline.data) {
+        keyframeBase64 = inline.data;
+        keyframeMime = inline.mimeType || "image/png";
+      }
+    } catch (e) {
+      console.error("[Gemini Keyframe Error]", e.message);
+    }
+
+    enrichedShots.push({
+      index: i + 1,
+      assignedGpu: i % 2,
+      imagePrompt: consistentPrompt,
+      prompt: s.videoMotionPrompt || s.imagePrompt,
+      keyframeBase64,
+      keyframeMime,
+      previewUrl: keyframeBase64 ? `data:${keyframeMime};base64,${keyframeBase64}` : "",
+    });
+  }
+
+  return { visualBible, shots: enrichedShots };
+}
+
+async function pushAndRunKaggleKernel({
+  cfg,
+  kernelSlug,
+  title = "Kora Dual-T4 Video Generator",
+  pythonCode,
+  enableGpu = true,
+  enableInternet = true,
+}) {
+  if (!cfg.kaggleUser || !cfg.kaggleKey) {
+    throw new Error("KAGGLE_USERNAME et KAGGLE_KEY requis dans les parametres.");
+  }
+  const slugFull = String(kernelSlug || cfg.kaggleKernelSlug || `${cfg.kaggleUser}/kora-dual-t4-video`).trim();
+  const cleanSlug = slugFull.includes("/") ? slugFull : `${cfg.kaggleUser}/${slugFull}`;
+
+  const payload = {
+    id: cleanSlug,
+    slug: cleanSlug.split("/")[1],
+    newTitle: title,
+    text: pythonCode,
+    language: "python",
+    kernelType: "script",
+    isPrivate: true,
+    enableGpu: Boolean(enableGpu),
+    enableTpu: false,
+    enableInternet: Boolean(enableInternet),
+    datasetDataSources: [],
+    competitionDataSources: [],
+    kernelDataSources: [],
+    categoryIds: [],
+  };
+
+  const res = await fetch("https://www.kaggle.com/api/v1/kernels/push", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: kaggleAuthHeader(cfg.kaggleUser, cfg.kaggleKey),
+    },
+    body: JSON.stringify(payload),
+  });
+  const raw = await res.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    data = { raw };
+  }
+  if (!res.ok) {
+    throw new Error(data.message || data.error || `Erreur API Kaggle (${res.status}): ${raw.slice(0, 300)}`);
+  }
+  return {
+    ok: true,
+    kernelSlug: cleanSlug,
+    kernelUrl: `https://www.kaggle.com/code/${cleanSlug}`,
+    versionNumber: data.versionNumber || null,
+    response: data,
+  };
+}
+
+async function getKaggleKernelStatus({ cfg, kernelSlug }) {
+  if (!cfg.kaggleUser || !cfg.kaggleKey) {
+    throw new Error("KAGGLE_USERNAME et KAGGLE_KEY requis.");
+  }
+  const slugFull = String(kernelSlug || cfg.kaggleKernelSlug || `${cfg.kaggleUser}/kora-dual-t4-video`).trim();
+  const [userName, slug] = slugFull.includes("/") ? slugFull.split("/") : [cfg.kaggleUser, slugFull];
+  const url = `https://www.kaggle.com/api/v1/kernels/status?userName=${encodeURIComponent(userName)}&kernelSlug=${encodeURIComponent(slug)}`;
+  const res = await fetch(url, {
+    headers: { Authorization: kaggleAuthHeader(cfg.kaggleUser, cfg.kaggleKey) },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || `Erreur statut Kaggle (${res.status})`);
+  return data;
+}
+
+
+// ================= RENDER DEPLOY ENGINE (SOUS-DOMAINE GRATUIT .ONRENDER.COM) =================
+async function getRenderOwnerId(renderApiKey) {
+  const res = await fetch("https://api.render.com/v1/owners?limit=5", {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${renderApiKey}`,
+    },
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || `Erreur API Render (${res.status}) lors de la recuperation du compte.`);
+  }
+  const first = Array.isArray(data) ? data[0] : data.items?.[0] || data[0];
+  const owner = first?.owner || first;
+  if (!owner || !owner.id) {
+    throw new Error("Impossible de trouver l'ownerId Render associe a cette cle API.");
+  }
+  return owner.id;
+}
+
+async function deploySiteToRender({
+  cfg,
+  siteName,
+  serviceType = "static_site",
+  repoName = "",
+  htmlContent = "",
+  filesMap = null,
+  buildCommand = "",
+  publishPath = ".",
+  startCommand = "node server.js",
+  branch = "main",
+}) {
+  if (!cfg.renderApiKey) {
+    throw new Error("RENDER_API_KEY requise dans les parametres.");
+  }
+  if (!cfg.githubToken) {
+    throw new Error("GITHUB_TOKEN requis pour heberger les fichiers du site avant publication sur Render.");
+  }
+
+  const cleanSlug = String(siteName || `kora-site-${Date.now()}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || `kora-site-${Date.now()}`;
+
+  const targetRepo = String(repoName || cleanSlug).trim();
+  const ownerLogin = cfg.githubOwner || "amir9xx1-arch";
+
+  let repoFullName = `${ownerLogin}/${targetRepo}`;
+  let defaultBranch = branch || "main";
+  try {
+    const created = await githubCreateRepo({
+      token: cfg.githubToken,
+      name: targetRepo,
+      description: `Site publie sur Render (${cleanSlug}.onrender.com) par Kora`,
+      isPrivate: false,
+    });
+    repoFullName = created.fullName;
+    defaultBranch = created.defaultBranch || "main";
+  } catch (e) {}
+
+  if (filesMap && typeof filesMap === "object" && Object.keys(filesMap).length > 0) {
+    for (const [fPath, fBody] of Object.entries(filesMap)) {
+      await githubSaveFile({
+        token: cfg.githubToken,
+        owner: ownerLogin,
+        repo: targetRepo,
+        branch: defaultBranch,
+        filePath: fPath,
+        content: String(fBody),
+        message: `Deploy Render: ${fPath}`,
+      });
+    }
+  } else if (String(htmlContent || "").trim()) {
+    await githubSaveFile({
+      token: cfg.githubToken,
+      owner: ownerLogin,
+      repo: targetRepo,
+      branch: defaultBranch,
+      filePath: "index.html",
+      content: String(htmlContent),
+      message: "Deploy index.html sur Render",
+    });
+  }
+
+  const ownerId = await getRenderOwnerId(cfg.renderApiKey);
+  const repoUrl = `https://github.com/${repoFullName}`;
+
+  const isWeb = serviceType === "web_service";
+  const payload = isWeb
+    ? {
+        type: "web_service",
+        name: cleanSlug,
+        ownerId,
+        repo: repoUrl,
+        branch: defaultBranch,
+        autoDeploy: "yes",
+        serviceDetails: {
+          env: "node",
+          plan: "free",
+          region: "frankfurt",
+          envSpecificDetails: {
+            buildCommand: buildCommand || "npm install",
+            startCommand: startCommand || "node server.js",
+          },
+        },
+      }
+    : {
+        type: "static_site",
+        name: cleanSlug,
+        ownerId,
+        repo: repoUrl,
+        branch: defaultBranch,
+        autoDeploy: "yes",
+        serviceDetails: {
+          buildCommand: buildCommand || "",
+          publishPath: publishPath || ".",
+        },
+      };
+
+  const renderRes = await fetch("https://api.render.com/v1/services", {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${cfg.renderApiKey}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const renderRaw = await renderRes.text();
+  let renderData;
+  try {
+    renderData = JSON.parse(renderRaw);
+  } catch {
+    renderData = { raw: renderRaw };
+  }
+
+  if (!renderRes.ok) {
+    throw new Error(
+      renderData.message || renderData.error || `Erreur API Render (${renderRes.status}): ${renderRaw.slice(0, 300)}`
+    );
+  }
+
+  const svc = renderData.service || renderData;
+  const liveUrl = svc.serviceDetails?.url || `https://${cleanSlug}.onrender.com`;
+
+  return {
+    ok: true,
+    serviceId: svc.id || "",
+    name: svc.name || cleanSlug,
+    type: isWeb ? "web_service" : "static_site",
+    liveUrl,
+    dashboardUrl: svc.id ? `https://dashboard.render.com/${isWeb ? "web" : "static"}/${svc.id}` : "https://dashboard.render.com",
+    repoUrl,
+  };
+}
+
+// Importe / telecharge un MCP GitHub dans ton propre depot GitHub (ou cree un depot miroir/config)
+async function importMcpToGithub({ token, owner = "amir9xx1-arch", targetRepo = "Kora", sourceRepo, mcpName }) {
+  if (!token) throw new Error("GITHUB_TOKEN requis.");
+  const cleanSource = String(sourceRepo || "").trim();
+  if (!cleanSource.includes("/")) throw new Error("Format sourceRepo invalide (ex: owner/repo).");
+
+  const metaRes = await fetch(`https://api.github.com/repos/${cleanSource}`, { headers: ghHeaders(token) });
+  const meta = await metaRes.json();
+  if (!metaRes.ok) throw new Error(meta.message || "Depot MCP introuvable sur GitHub.");
+
+  let readmeText = "";
+  try {
+    const rmRes = await fetch(`https://api.github.com/repos/${cleanSource}/readme`, { headers: ghHeaders(token) });
+    if (rmRes.ok) {
+      const rmData = await rmRes.json();
+      readmeText = Buffer.from(rmData.content || "", "base64").toString("utf8").slice(0, 6000);
+    }
+  } catch {}
+
+  const safeFolder = String(mcpName || cleanSource.split("/")[1] || "mcp")
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, "-");
+
+  const manifest = {
+    name: mcpName || cleanSource,
+    sourceRepo: cleanSource,
+    cloneUrl: meta.clone_url,
+    htmlUrl: meta.html_url,
+    defaultBranch: meta.default_branch || "main",
+    importedAt: new Date().toISOString(),
+  };
+
+  await githubSaveFile({
+    token,
+    owner,
+    repo: targetRepo,
+    branch: "main",
+    filePath: `mcps/${safeFolder}/mcp-manifest.json`,
+    content: JSON.stringify(manifest, null, 2),
+    message: `Import MCP ${cleanSource} dans GitHub`,
+  });
+
+  if (readmeText) {
+    await githubSaveFile({
+      token,
+      owner,
+      repo: targetRepo,
+      branch: "main",
+      filePath: `mcps/${safeFolder}/README.md`,
+      content: readmeText,
+      message: `Documentation MCP ${cleanSource}`,
+    });
+  }
+
+  return {
+    ok: true,
+    folder: `mcps/${safeFolder}`,
+    repoUrl: `https://github.com/${owner}/${targetRepo}/tree/main/mcps/${safeFolder}`,
+  };
+}
+
+// Configure un environnement PC Cloud universel dans GitHub Actions (Blender, FFmpeg, montage video, Python, Node, etc.)
+async function setupCloudPcOnGithub({
+  token,
+  owner = "amir9xx1-arch",
+  repo,
+  aptPackages = "blender ffmpeg python3 python3-pip",
+  runCommands = "blender --version\nffmpeg -version\npython3 run_job.py",
+  scriptFilename = "run_job.py",
+  scriptContent = 'print("PC Cloud GitHub pret !")\n',
+  artifactPath = "output/",
+  isPrivate = false,
+}) {
+  const created = await githubCreateRepo({
+    token,
+    name: repo,
+    description: "Espace PC Cloud GitHub Actions gere par Kora (Blender, montage, code, IA)",
+    isPrivate,
+  });
+
+  const cleanApt = String(aptPackages || "").trim();
+  const installStep = cleanApt
+    ? `      - name: Installer les logiciels (Blender, montage, outils)\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ${cleanApt}\n`
+    : "";
+
+  const commandsBlock = String(runCommands || "echo 'OK'")
+    .split("\n")
+    .map((line) => `          ${line}`)
+    .join("\n");
+
+  const workflowYaml = `name: Kora Cloud PC Runner
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  cloud-pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparer dossier de sortie
+        run: mkdir -p output
+${installStep}      - name: Executer les commandes PC
+        run: |
+${commandsBlock}
+      - name: Sauvegarder les fichiers generes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kora-pc-output
+          path: ${artifactPath || "output/"}
+`;
+
+  if (scriptFilename && scriptContent) {
+    await githubSaveFile({
+      token,
+      owner,
+      repo,
+      branch: created.defaultBranch,
+      filePath: scriptFilename,
+      content: scriptContent,
+      message: `Ajout ${scriptFilename}`,
+    });
+  }
+
+  await githubSaveFile({
+    token,
+    owner,
+    repo,
+    branch: created.defaultBranch,
+    filePath: ".github/workflows/kora-pc-runner.yml",
+    content: workflowYaml,
+    message: "Configuration PC Cloud GitHub Actions",
+  });
+
+  return {
+    repoUrl: created.htmlUrl,
+    actionsUrl: `${created.htmlUrl}/actions`,
+    codespacesUrl: `https://github.com/codespaces/new?hide_repo_select=true&repo=${encodeURIComponent(created.fullName)}`,
+    message: "PC Cloud cree sur GitHub ! Les commandes s'executent dans GitHub Actions et tu peux aussi ouvrir un vrai terminal dans Codespaces.",
+  };
+}
+
+async function executeAutonomousTool({ req, cfg, toolName, args = {} }) {
+  switch (toolName) {
+    case "create_github_repo": {
+      return await githubCreateRepo({
+        token: cfg.githubToken,
+        name: args.name,
+        description: args.description,
+        isPrivate: Boolean(args.isPrivate),
+      });
+    }
+    case "setup_cloud_pc_github": {
+      return await setupCloudPcOnGithub({
+        token: cfg.githubToken,
+        owner: args.owner || cfg.githubOwner || "amir9xx1-arch",
+        repo: args.repo || `kora-cloud-pc-${Date.now()}`,
+        aptPackages: args.aptPackages || "blender ffmpeg python3 python3-pip",
+        runCommands: args.runCommands || "python3 run_job.py",
+        scriptFilename: args.scriptFilename || "run_job.py",
+        scriptContent: args.scriptContent || 'print("Execution sur GitHub Cloud PC")',
+        artifactPath: args.artifactPath || "output/",
+        isPrivate: Boolean(args.isPrivate),
+      });
+    }
+    case "trigger_github_workflow": {
+      return await githubTriggerWorkflow({
+        token: cfg.githubToken,
+        owner: args.owner || cfg.githubOwner || "amir9xx1-arch",
+        repo: args.repo,
+        workflowFile: args.workflowFile || "kora-pc-runner.yml",
+        ref: args.ref || "main",
+        inputs: args.inputs || {},
+      });
+    }
+    case "import_mcp_to_github": {
+      return await importMcpToGithub({
+        token: cfg.githubToken,
+        owner: args.owner || cfg.githubOwner || "amir9xx1-arch",
+        targetRepo: args.targetRepo || "Kora",
+        sourceRepo: args.sourceRepo,
+        mcpName: args.mcpName,
+      });
+    }
+    case "read_github_file": {
+      return await githubReadFile({
+        token: cfg.githubToken,
+        owner: args.owner || cfg.githubOwner || "amir9xx1-arch",
+        repo: args.repo || "Kora",
+        branch: args.branch || "main",
+        filePath: args.filePath,
+      });
+    }
+    case "save_github_file": {
+      return await githubSaveFile({
+        token: cfg.githubToken,
+        owner: args.owner || cfg.githubOwner || "amir9xx1-arch",
+        repo: args.repo || "Kora",
+        branch: args.branch || "main",
+        filePath: args.filePath,
+        content: args.content,
+        message: args.message,
+      });
+    }
+    case "call_mcp_endpoint": {
+      const url = String(args.endpointUrl || "").trim();
+      if (!/^https?:\/\//i.test(url)) throw new Error("URL HTTP/HTTPS invalide.");
+      const headers = { "Content-Type": "application/json" };
+      if (args.bearerToken) headers.Authorization = `Bearer ${args.bearerToken}`;
+      const method = String(args.method || "POST").toUpperCase();
+      const r = await fetch(url, {
+        method,
+        headers,
+        ...(method !== "GET" && method !== "HEAD" ? { body: JSON.stringify(args.payload || {}) } : {}),
+      });
+      const txt = await r.text();
+      try {
+        return { ok: r.ok, status: r.status, data: JSON.parse(txt) };
+      } catch {
+        return { ok: r.ok, status: r.status, data: txt.slice(0, 3000) };
+      }
+    }
+    case "call_local_or_kaggle": {
+      const url = String(args.url || cfg.localApiUrl || "").trim();
+      if (!url) throw new Error("URL locale / Kaggle / Codespaces manquante.");
+      const headers = { "Content-Type": "application/json" };
+      if (cfg.localApiKey) headers.Authorization = `Bearer ${cfg.localApiKey}`;
+      const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(args.payload || {}) });
+      const raw = await r.text();
+      return { ok: r.ok, status: r.status, raw: raw.slice(0, 3000) };
+    }
+    case "fetch_webpage": {
+      const url = String(args.url || "").trim();
+      if (!/^https?:\/\//i.test(url)) throw new Error("URL web invalide.");
+      const r = await fetch(url, { headers: { "User-Agent": "Kora-Autonomous-Agent/1.0" } });
+      const html = await r.text();
+      const plain = html
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return { ok: r.ok, status: r.status, text: plain.slice(0, 3500) };
+    }
+    case "deploy_site_render": {
+      return await deploySiteToRender({
+        cfg,
+        siteName: args.siteName || args.name || `kora-site-${Date.now()}`,
+        serviceType: args.serviceType || "static_site",
+        repoName: args.repoName || args.siteName || "",
+        htmlContent: args.htmlContent || "",
+        filesMap: args.filesMap || null,
+        buildCommand: args.buildCommand || "",
+        publishPath: args.publishPath || ".",
+        startCommand: args.startCommand || "node server.js",
+      });
+    }
+    case "run_kaggle_dual_t4_video": {
+      const gen = await generateGeminiConsistentKeyframes({
+        cfg,
+        storyIdea: args.storyIdea || "Animation cinematographique fluide",
+        planCount: args.planCount || 4,
+        styleBible: args.styleBible || "",
+      });
+      const pyScript = buildDualT4KaggleScript({
+        scriptTitle: args.title || "Kora Dual-T4 Video",
+        hfVideoModel: args.hfVideoModel || "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers",
+        shots: gen.shots,
+      });
+      const pushRes = await pushAndRunKaggleKernel({
+        cfg,
+        kernelSlug: args.kernelSlug || cfg.kaggleKernelSlug,
+        title: args.title || "Kora Dual-T4 Video",
+        pythonCode: pyScript,
+        enableGpu: true,
+        enableInternet: true,
+      });
+      return {
+        ok: true,
+        visualBible: gen.visualBible,
+        plansCount: gen.shots.length,
+        kaggleUrl: pushRes.kernelUrl,
+        versionNumber: pushRes.versionNumber,
+      };
+    }
+    case "create_scheduled_task": {
+      const tasks = req.session.scheduledTasks || [];
+      const newTask = {
+        id: `t-${Date.now()}`,
+        title: String(args.title || "Tache autonome").trim(),
+        schedule: String(args.schedule || "Manuel").trim(),
+        prompt: String(args.prompt || "").trim(),
+        status: "Planifiee",
+      };
+      tasks.push(newTask);
+      req.session.scheduledTasks = tasks;
+      return { ok: true, task: newTask };
+    }
+    default:
+      throw new Error(`Outil inconnu : ${toolName}`);
+  }
+}
+
+app.post("/api/auth/unlock", (req, res) => {
+  const code = String(req.body.code || "").trim().toUpperCase();
+  if (!code || code !== ACCESS_CODE) {
+    return res.status(403).json({ ok: false, error: "Code invalide. Entrez ILIYAS." });
+  }
+  req.session.unlocked = true;
+  if (!req.session.connectedMcps) req.session.connectedMcps = [];
+  if (!req.session.installedSkills) req.session.installedSkills = [...CURATED_SKILLS];
+  if (!req.session.scheduledTasks) req.session.scheduledTasks = [];
+  return res.json({ ok: true, message: "Espace Kora (ILIYAS) debloque." });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  req.session.destroy(() => res.json({ ok: true }));
+});
+
+app.get("/api/session", (req, res) => {
+  if (!req.session || !req.session.unlocked) {
+    return res.json({ ok: true, unlocked: false });
+  }
+  const cfg = getConfig(req);
+  return res.json({
+    ok: true,
+    unlocked: true,
+    callbackUrl: `${getBaseUrl(req)}/oauth/callback`,
+    models: MODEL_CATALOG,
+    connectedMcps: req.session.connectedMcps || [],
+    installedSkills: req.session.installedSkills || CURATED_SKILLS,
+    scheduledTasks: req.session.scheduledTasks || [],
+    hasGroqKey: Boolean(cfg.groqKey),
+    hasGeminiKey: Boolean(cfg.geminiKey),
+    hasGithubToken: Boolean(cfg.githubToken),
+    hasKaggle: Boolean(cfg.kaggleUser && cfg.kaggleKey),
+    hasRenderKey: Boolean(cfg.renderApiKey),
+    kaggleUser: cfg.kaggleUser,
+    kaggleKernelSlug: cfg.kaggleKernelSlug,
+    nightlyVideo: NIGHTLY_VIDEO_STATE,
+    hasDefaultOAuth: Boolean(cfg.defaultClientId && cfg.defaultClientSecret),
+    localApiUrl: cfg.localApiUrl,
+  });
+});
+
+app.post("/api/config", requireAuth, (req, res) => {
+  const b = req.body || {};
+  req.session.config = {
+    ...(req.session.config || {}),
+    ...(typeof b.groqKey === "string" && b.groqKey.trim() ? { groqKey: b.groqKey.trim() } : {}),
+    ...(typeof b.geminiKey === "string" && b.geminiKey.trim() ? { geminiKey: b.geminiKey.trim() } : {}),
+    ...(typeof b.githubToken === "string" && b.githubToken.trim()
+      ? { githubToken: b.githubToken.trim() }
+      : {}),
+    ...(typeof b.kaggleUser === "string" && b.kaggleUser.trim()
+      ? { kaggleUser: b.kaggleUser.trim() }
+      : {}),
+    ...(typeof b.kaggleKey === "string" && b.kaggleKey.trim()
+      ? { kaggleKey: b.kaggleKey.trim() }
+      : {}),
+    ...(typeof b.kaggleKernelSlug === "string" && b.kaggleKernelSlug.trim()
+      ? { kaggleKernelSlug: b.kaggleKernelSlug.trim() }
+      : {}),
+    ...(typeof b.renderApiKey === "string" && b.renderApiKey.trim()
+      ? { renderApiKey: b.renderApiKey.trim() }
+      : {}),
+    ...(typeof b.defaultClientId === "string" && b.defaultClientId.trim()
+      ? { defaultClientId: b.defaultClientId.trim() }
+      : {}),
+    ...(typeof b.defaultClientSecret === "string" && b.defaultClientSecret.trim()
+      ? { defaultClientSecret: b.defaultClientSecret.trim() }
+      : {}),
+    ...(typeof b.localApiUrl === "string" && b.localApiUrl.trim()
+      ? { localApiUrl: b.localApiUrl.trim() }
+      : {}),
+    ...(typeof b.localApiKey === "string" && b.localApiKey.trim()
+      ? { localApiKey: b.localApiKey.trim() }
+      : {}),
+  };
+  return res.json({ ok: true });
+});
+
+// ================= VRAI FLUX OAUTH GENERIQUE (ID NORMAL + ID SECRET) =================
+app.post("/api/oauth/start", requireAuth, (req, res) => {
+  const cfg = getConfig(req);
+  const {
+    mcpName = "MCP OAuth",
+    repo = "",
+    authorizeUrl = "",
+    tokenUrl = "",
+    clientId = "",
+    clientSecret = "",
+    scopes = 
