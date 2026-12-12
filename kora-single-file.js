@@ -855,7 +855,7 @@ function renderStudioHtml() {
             const line = document.createElement('div');
             line.className = 'log-item';
             const timePart = (entry.createdAt || '').slice(11, 19);
-            line.textContent = `[${timePart}] [${entry.level}/${entry.category}] ${entry.message}`;
+            line.textContent = '[' + timePart + '] [' + entry.level + '/' + entry.category + '] ' + entry.message;
             return line.outerHTML;
           })
           .join('');
