@@ -142,7 +142,9 @@ function renderStudioHtml() {
     function openTab(name){dr.classList.add('open');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('.tab-c').forEach(s=>s.style.display=s.id==='tab-'+name?'block':'none');}
     function renderAll(){
       sb.classList.toggle('collapsed',Boolean(st.sidebarCollapsed));
-      sessList.innerHTML=Object.keys(st.sessions||{}).map(id=>{const s=st.sessions[id];return `<button type="button" class="sess-item ${id===st.activeSessionId?'active':''}" data-sid="${id}">${String(s.title||'Conversation').replace(/</g,'&lt;')}</button>`;}).join('');
+      sessList.innerHTML=Object.keys(st.sessions||{}).map(id=>{const s=st.sessions[id];return `<button type="button" class="sess-item ${id===st.activeSessionId?'active':''}" data-sid="${id}">${String(s.title||'Conversation').replace(/</g,'&lt;')}</button>`;});
+  if(typeof curSess==='function')curSess();
+})();
       document.querySelectorAll('.sess-item').forEach(b=>b.onclick=()=>postApi('/api/state',{action:'select_session',sessionId:b.dataset.sid}));
       const s=curSess(); if(!s)return;
       modelSel.value=s.model||'auto'; multiBtn.classList.toggle('active',Boolean(s.autoMultiAgent)); webBtn.classList.toggle('active',Boolean(s.webSearchEnabled)); voiceBtn.classList.toggle('active',Boolean(s.voiceModeEnabled)); vbar.classList.toggle('active',Boolean(s.voiceModeEnabled));
