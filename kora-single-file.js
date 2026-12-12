@@ -865,7 +865,7 @@ function renderStudioHtml() {
         const sessionCount = Object.keys(state.sessions || {}).length;
         const logCount = (state.logs || []).length;
         stateSummary.textContent =
-          `Affichage : ${state.viewportPreset} · Sessions : ${sessionCount} · Entrées de journal : ${logCount}`;
+          'Affichage : ' + (state.viewportPreset) + ' · Sessions : ' + (sessionCount) + ' · Entrées de journal : ' + (logCount);
       }
 
       function applyServerState(payload) {
@@ -892,7 +892,7 @@ function renderStudioHtml() {
             healthBadge.className = 'badge ok';
             const g = data.providers?.gemini ? 'Gemini: OK' : 'Gemini: non configurée';
             const q = data.providers?.groq ? 'Groq: OK' : 'Groq: non configurée';
-            keysBadge.textContent = `${g} · ${q}`;
+            keysBadge.textContent = '' + (g) + ' · ' + (q);
             keysBadge.className =
               data.providers?.gemini || data.providers?.groq ? 'badge ok' : 'badge warn';
           } else {
@@ -941,7 +941,7 @@ function renderStudioHtml() {
           throw new Error(data.error || 'Mise à jour du format refusée.');
         }
         applyServerState(data.state || data);
-        setMsg(`Affichage mis à jour (${state.viewportPreset}).`, 'ok');
+        setMsg('Affichage mis à jour (' + (state.viewportPreset) + ').', 'ok');
       }
 
       document.querySelectorAll('#viewportButtons button').forEach((btn) => {
@@ -1032,7 +1032,7 @@ function renderStudioHtml() {
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Changement de mode impossible.');
           applyServerState(data.state || data);
-          setMsg(`Mode réglé sur ${modeSelect.value}.`, 'ok');
+          setMsg('Mode réglé sur ' + (modeSelect.value) + '.', 'ok');
         } catch (err) {
           setMsg(err.message, 'err');
         }
