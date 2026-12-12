@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: kora-autonomous-studio-iliyas
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: STUDIO_ACCESS_CODE
+        value: ILIYAS
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_OWNER
+        value: amir9xx1-arch
+      - key: KAGGLE_USERNAME
+        sync: false
+      - key: KAGGLE_KEY
+        sync: false
+      - key: KAGGLE_KERNEL_SLUG
+        value: amir9xx1-arch/kora-dual-t4-video
+      - key: RENDER_API_KEY
+        sync: false
+      - key: OAUTH_CLIENT_ID
+        sync: false
+      - key: OAUTH_CLIENT_SECRET
+        sync: false
